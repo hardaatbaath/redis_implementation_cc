@@ -6,8 +6,10 @@
 #include <string.h>
 #include <errno.h>
 #include <unistd.h>
+#include <poll.h>
 
 #define BUFFER_SIZE 1024
+#define MAX_FDS 64
 
 char buffer[BUFFER_SIZE];
 
@@ -23,7 +25,8 @@ int main() {
 	
 	int server_fd, client_addr_len;
 	struct sockaddr_in client_addr;
-	
+
+	// Get the server descriptor
 	server_fd = socket(AF_INET, SOCK_STREAM, 0);
 	if (server_fd == -1) {
 		printf("Socket creation failed: %s...\n", strerror(errno));
@@ -56,30 +59,72 @@ int main() {
 	
 	printf("Waiting for a client to connect...\n");
 	client_addr_len = sizeof(client_addr);
+
+	// Setting up the poller
+	struct pollfd fds[MAX_FDS] = {0};
+	fds[0].fd = server_fd;
+	fds[0].events = POLLIN;
+	int nfds = 1;
 	
 	while (1) {
-		int client_fd = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
-		if (client_fd < 0) { printf("Failed to accept client\n"); continue; }
-		printf("Client connected\n");
-		
-		while (1) {
-			// Read command from the client
-            memset(buffer, 0, BUFFER_SIZE);
-            if (read(client_fd, buffer, BUFFER_SIZE) <= 0) {
-                printf("Client disconnected\n");
-                break;
-            }
-            printf("Received command: %s", buffer);
+	    poll(fds, nfds, -1);
 
-			// Respond to the client
-        	const char *msg = "+PONG\r\n";
-        	ssize_t bytes_written = write(client_fd, msg, strlen(msg));
-        	if (bytes_written < 0) {
-            	printf("Failed to write to client: %s\n", strerror(errno));
-            	break;
-        	}
-        }
-        close(client_fd);
+		// Loop through the descriptors with updates
+		for(int i = 0; i < nfds; i++){
+
+		    // Particular socket has an event
+		    if (!(fds[i].revents & POLLIN)) continue;
+
+			// The server fd woke up (creates a client)
+			if(fds[i].fd == server_fd){
+			
+                // Accept the client
+                int client_fd = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
+
+                if (client_fd >= 0 && nfds < MAX_FDS){
+                    fds[nfds].fd = client_fd;
+                    fds[nfds].events = POLLIN;
+                    nfds++;
+                    printf("Client connected successfully\n");
+                }
+
+                else if (client_fd < 0) { 
+                    printf("Failed to accept client\n"); 
+                }
+
+                else {
+                    printf("Max connections reached, can't connect to new clients.");
+                    close(client_fd);
+                }
+			}
+
+			else {
+                // Read command from the client
+    			// sets the value 0 to a buffer of size BUFFER_SIZE
+                memset(buffer, 0, BUFFER_SIZE);
+                if (read(fds[i].fd, buffer, BUFFER_SIZE) <= 0) {
+                    printf("Client disconnected\n");
+                    close(fds[i].fd);
+
+                    // here we replace this position with the last fd, 
+                    // update the total 'n' as well as the current pos of the loop
+                    fds[i] = fds[--nfds];
+                    i--;
+                    continue;
+                }
+                printf("Received command: %s", buffer);
+
+                // Respond to the client
+               	const char *response = "+PONG\r\n";
+               	ssize_t bytes_written = write(fds[i].fd, response, strlen(response));
+               	if (bytes_written < 0) {
+                   	printf("Failed to write to client: %s\n", strerror(errno));
+                   	close(fds[i].fd);
+                    fds[i] = fds [--nfds];
+                    i--;
+               	}
+			}
+		}
 	}
 	close(server_fd);
 
