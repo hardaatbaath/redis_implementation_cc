@@ -7,11 +7,13 @@
 #include <errno.h>
 #include <unistd.h>
 #include <poll.h>
+#include "command.h"
 
 #define BUFFER_SIZE 1024
 #define MAX_FDS 64
 
 char buffer[BUFFER_SIZE];
+char response[BUFFER_SIZE*2];
 
 int main() {
 	// Disable output buffering
@@ -22,7 +24,6 @@ int main() {
 	printf("Logs from your program will appear here!\n");
 
 	// Uncomment this block to pass the first stage
-	
 	int server_fd, client_addr_len;
 	struct sockaddr_in client_addr;
 
@@ -102,7 +103,8 @@ int main() {
                 // Read command from the client
     			// sets the value 0 to a buffer of size BUFFER_SIZE
                 memset(buffer, 0, BUFFER_SIZE);
-                if (read(fds[i].fd, buffer, BUFFER_SIZE) <= 0) {
+                ssize_t nread = read(fds[i].fd, buffer, BUFFER_SIZE);
+                if ( nread <= 0) {
                     printf("Client disconnected\n");
                     close(fds[i].fd);
 
@@ -114,15 +116,17 @@ int main() {
                 }
                 printf("Received command: %s", buffer);
 
-                // Respond to the client
-               	const char *response = "+PONG\r\n";
-               	ssize_t bytes_written = write(fds[i].fd, response, strlen(response));
-               	if (bytes_written < 0) {
-                   	printf("Failed to write to client: %s\n", strerror(errno));
-                   	close(fds[i].fd);
-                    fds[i] = fds [--nfds];
-                    i--;
-               	}
+                // Build the proper RESP response for the code
+                ssize_t resp_len = handle_command(buffer, (size_t) nread, response, sizeof(response));
+                if(resp_len > 0){
+                    ssize_t bytes_written = write(fds[i].fd, response, strlen(response));
+                    if (bytes_written < 0) {
+                       	printf("Failed to write to client: %s\n", strerror(errno));
+                       	close(fds[i].fd);
+                        fds[i] = fds [--nfds];
+                        i--;
+                   	}
+                }
 			}
 		}
 	}
