@@ -1,6 +1,7 @@
 #include "command.h"
 #include <stdio.h>
 #include <strings.h>
+#include <string.h>
 
 // First, how does the RESP Array look like ?
 // We use /r/n as the escape characters between the values
