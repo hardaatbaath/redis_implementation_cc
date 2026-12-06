@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <strings.h>
 #include <string.h>
+#include "storage.h"
 
 // First, how does the RESP Array look like ?
 // We use /r/n as the escape characters between the values
@@ -78,7 +79,6 @@ ssize_t handle_command(const char *input, size_t len, char *out, size_t out_size
 	// ECHO only works if we have a string as well in the input
 	if(strcasecmp(cmd, "ECHO") == 0 && argc >= 2){
 	    if(!p || *p != '$') return -1;
-
 		p = next_line(p, end);
 		if (!p) return -1;
 
@@ -88,8 +88,72 @@ ssize_t handle_command(const char *input, size_t len, char *out, size_t out_size
 		// Format as RESP bulk string: $<len>\r\n<arg>\r\n
 		int written = snprintf(out, out_size, "$%zu\r\n%s\r\n", strlen(arg), arg);
 		if (written < 0 || (size_t)written >= out_size) return -1;
-
 		return (ssize_t) written;
 	}
+
+	// SET command
+	if(strcasecmp(cmd, "SET") == 0 && argc >= 3){
+	    if(!p || *p != '$') return -1;
+		// Clear the nonsense away
+		p = next_line(p, end);
+		if (!p) return -1;
+
+		// Get the value for key
+		char key[MAX_KEY_LEN];
+		if(read_token(&p, end, key, sizeof(key)) != 0) return -1;
+
+		if(!p || *p != '$') return -1;
+		// Clear the nonsense away
+		p = next_line(p, end);
+		if (!p) return -1;
+
+		// Get the value for value
+		char value[MAX_VAL_LEN];
+		if(read_token(&p, end, value, sizeof(value)) != 0) return -1;
+
+		if(set_value(key, value) == 0){
+
+		    // There is no special reason to not use `snprintf`, 
+			// Generally it is used for variable length
+            const char *resp = "+OK\r\n";
+			size_t resp_len = strlen(resp); // passing the pointer to strlen ensures that the complete string is measured, which is not true if we sent *resp, which would just measure the length of the first character, in this case it is '+'
+
+			// Copy the response to output buffer
+			if (resp_len >= out_size) return -1;
+			memcpy(out, resp, resp_len);
+			return (ssize_t)resp_len;
+		}
+		return -1;
+	}
+
+	// GET command
+	if(strcasecmp(cmd, "GET") == 0 && argc >= 2){
+        if(!p || *p != '$') return -1;
+        // Clean up the garbage
+        p = next_line(p, end);
+        if (!p) return -1;
+        
+        char key[MAX_KEY_LEN];
+        if(read_token(&p, end, key, sizeof(key)) != 0) return -1;
+
+        char value[MAX_VAL_LEN];
+        
+        if(get_value(key, value, sizeof(value)) == 0){
+            int written = snprintf(out, out_size, "$%zu\r\n%s\r\n", strlen(value), value);
+			if (written < 0 || (size_t)written >= out_size) return -1;
+			return (ssize_t) written;
+        }
+
+        else{
+            const char *nil_resp = "$-1\r\n";
+			size_t resp_len = strlen(nil_resp);
+
+			// Copy the response to output buffer
+			if (resp_len >= out_size) return -1;
+			memcpy(out, nil_resp, resp_len);
+			return (ssize_t)resp_len;
+        }
+	}
+	
 	return -1;
 }
