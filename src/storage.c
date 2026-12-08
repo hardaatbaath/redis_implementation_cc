@@ -64,7 +64,7 @@ int get_value(const char *key, char *out, size_t out_size){
     for (int i = 0; i < MAX_ENTRIES; i++){
         if(store[i].used && strcmp(store[i].key, key) == 0){
             if(strlen(store[i].value) >= out_size) return -1;
-            if((store[i].expires_at_ms >= 0) && (now_ms() > store[i].expires_at_ms)) {
+            if((store[i].expires_at_ms >= 0) && (now_ms() >= store[i].expires_at_ms)) {
                 store[i].used = 0;
                 return -1;
             }
