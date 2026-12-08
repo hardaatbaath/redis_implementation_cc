@@ -1,5 +1,6 @@
 #include "command.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <strings.h>
 #include <string.h>
 #include "storage.h"
@@ -111,7 +112,34 @@ ssize_t handle_command(const char *input, size_t len, char *out, size_t out_size
 		char value[MAX_VAL_LEN];
 		if(read_token(&p, end, value, sizeof(value)) != 0) return -1;
 
-		if(set_value(key, value) == 0){
+		// Get the time for the users
+		long long expiry_time = -1;
+		if(argc >= 5){
+            if(!p || *p != '$') return -1;
+            // Clear the nonsense away
+            p = next_line(p, end);
+            if (!p) return -1;
+
+            // Get the command type
+            char expiry[1024];
+            if(read_token(&p, end, expiry, sizeof(expiry)) != 0) return -1;
+
+            if(!p || *p != '$') return -1;
+            // Clear the nonsense away
+            p = next_line(p, end);
+            if (!p) return -1;
+
+            // Get the command value
+            char time[1024];
+            if(read_token(&p, end, time, sizeof(time)) != 0) return -1;
+
+            // atoi is for int, atoll is for long long
+            if(strcasecmp(expiry, "EX") == 0) expiry_time = atoll(time) * 1000ll;
+            else if(strcasecmp(expiry, "PX") == 0) expiry_time = atoll(time);
+            else expiry_time = -1;
+		}
+
+		if(set_value(key, value,expiry_time) == 0){
 
 		    // There is no special reason to not use `snprintf`, 
 			// Generally it is used for variable length
