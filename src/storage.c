@@ -30,8 +30,10 @@ int set_value(const char *key, const char *value, long long ttl_ms) {
     int free_slot = -1;
     long long expiry_time = -1;
 
-    if(ttl_ms != -1){
-        expiry_time = now_ms() + ttl_ms; 
+    if (ttl_ms >= 0) {
+        long long now = now_ms();
+        if (now < 0) return -1;
+        expiry_time = now + ttl_ms;
     }
 
     for (int i = 0; i < MAX_ENTRIES; i++){
