@@ -119,7 +119,9 @@ int main() {
                 // Build the proper RESP response for the code
                 ssize_t resp_len = handle_command(buffer, (size_t) nread, response, sizeof(response));
                 if(resp_len > 0){
-                    ssize_t bytes_written = write(fds[i].fd, response, strlen(response));
+                    // Absolutely important to use resp_len instead of strlen(response), 
+                    // because the buffer can have old information as well
+                    ssize_t bytes_written = write(fds[i].fd, response, resp_len);
                     if (bytes_written < 0) {
                        	printf("Failed to write to client: %s\n", strerror(errno));
                        	close(fds[i].fd);
