@@ -182,6 +182,39 @@ ssize_t handle_command(const char *input, size_t len, char *out, size_t out_size
 			return (ssize_t)resp_len;
         }
 	}
+
+	// RPUSH command
+	if(strcasecmp(cmd, "RPUSH") == 0 && argc >= 3){
+        if(!p || *p != '$') return -1;
+        p = next_line(p, end);
+        if (!p) return -1;
+
+        char key[MAX_KEY_LEN];
+        if(read_token(&p, end, key, sizeof(key)) != 0) return -1;
+        
+        char values[MAX_LIST_ITEM][MAX_VAL_LEN];
+        const char *ptrs[MAX_LIST_ITEM];
+
+        int elem_count = argc - 2;
+        if (elem_count <= 0 || elem_count > MAX_LIST_ITEM) return -1;
+
+        for(int i = 0; i < elem_count; i++){
+            if(!p || *p != '$') return -1;
+            p = next_line(p, end);
+            if (!p) return -1;
+            
+            if(read_token(&p, end, values[i], sizeof(values[i])) != 0) return -1;
+            ptrs[i] = values[i];
+        }
+
+        int new_length = rpush_values(key, ptrs, elem_count);
+        if(new_length <= 0) return -1;
+
+        int written = snprintf(out, out_size, ":%d\r\n", new_length);
+        if(written < 0 || (size_t) written >= out_size) return -1;
+
+        return (ssize_t) written;
+	}
 	
 	return -1;
 }

@@ -3,9 +3,7 @@
 #include <string.h>
 #include <time.h>
 
-#define MAX_ENTRIES 1024
-
-typedef struct  {
+typedef struct{
     int used;
     char key[MAX_KEY_LEN];
     char value[MAX_VAL_LEN];
@@ -13,6 +11,15 @@ typedef struct  {
 } kv_entry;
 
 static kv_entry store[MAX_ENTRIES];
+
+typedef struct{
+    int used;
+    char key[MAX_KEY_LEN];
+    char items[MAX_LIST_ITEM][MAX_VAL_LEN];
+    int size;
+} list_entry;
+
+static list_entry lists[MAX_LISTS];
 
 long long now_ms(){
     // We need to store time here in this struct for some reason
@@ -37,7 +44,6 @@ int set_value(const char *key, const char *value, long long ttl_ms) {
     }
 
     for (int i = 0; i < MAX_ENTRIES; i++){
-
         // If existing key, overwrite
         if(store[i].used && strcmp(store[i].key, key) == 0){
             strcpy(store[i].value, value);
@@ -75,4 +81,44 @@ int get_value(const char *key, char *out, size_t out_size){
         }
     }
     return -1;
+}
+
+int rpush_values(const char *key, const char **values, int num_values){
+    if (!key || !values || num_values <= 0) return -1;
+    if (strlen(key) >= MAX_KEY_LEN) return -1;
+
+    int free_slot = -1;
+    int target = -1;
+
+    // Iterate and find same name or first free slot
+    for(int i = 0; i < MAX_LISTS; i++){
+        if(lists[i].used && (strcmp(lists[i].key, key) == 0)){
+            target = i;
+            break;
+        }
+
+        if(!lists[i].used && free_slot == -1) free_slot = i;
+    }
+
+    // If no target, we use the free slot
+    if(target == -1){
+        if(free_slot == -1) return -1;
+        
+        target = free_slot;
+        lists[target].used = 1;
+        strcpy(lists[target].key, key);
+        lists[target].size = 0;
+    }
+
+    list_entry *entry = &lists[target];
+    for(int j = 0; j < num_values; j++){
+        if(!values[j]) return -1;
+        if(strlen(values[j]) >= MAX_VAL_LEN) return -1;
+        if(entry->size >= MAX_LIST_ITEM) return -1;
+
+        strcpy(entry->items[entry->size], values[j]);
+        entry->size++;
+    }
+    
+    return entry->size;
 }
