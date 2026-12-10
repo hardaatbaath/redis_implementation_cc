@@ -239,13 +239,13 @@ ssize_t handle_command(const char *input, size_t len, char *out, size_t out_size
         if (!p) return -1;
 
         // End number 
-        char end_buf[32];
-        if(read_token(&p, end, end_buf, sizeof(end_buf)) != 0) return -1;
-        int end = atoi(end_buf);
+        char stop_buf[32];
+        if(read_token(&p, end, stop_buf, sizeof(stop_buf)) != 0) return -1;
+        int stop = atoi(stop_buf);
 
         // The output pointers list
         const char *out_ptrs[MAX_LIST_ITEM];
-        int count = lrange_values(key, start, end, out_ptrs, MAX_LIST_ITEM);
+        int count = lrange_values(key, start, stop, out_ptrs, MAX_LIST_ITEM);
         if (count < 0) return -1;
 
         // We use pos to track the location in the output buffer
@@ -256,7 +256,7 @@ ssize_t handle_command(const char *input, size_t len, char *out, size_t out_size
 
         for(int i = 0; i < count; i++){
             size_t item_len = strlen(out_ptrs[i]);
-            int n = snprintf(out + pos, out_size - pos, "*%zu\r\n%s", item_len, out_ptrs[i]); // where 'n' is written chars
+            int n = snprintf(out + pos, out_size - pos, "$%zu\r\n%s\r\n", item_len, out_ptrs[i]); // where 'n' is written chars
             if(n < 0 || (size_t)n >= out_size - pos) return -1;
             pos += (size_t) n;
         }
