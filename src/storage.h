@@ -18,4 +18,7 @@ int get_value(const char *key, char *out, size_t out_size);
 // Set values for lists, Append `num_values` elements to list `key` (creates list if absent).
 int rpush_values(const char *key, const char *values[], int num_values);
 
+// Get list of values for a list of indexes, can be +ve or negative
+int lrange_values(const char *key, int start, int end, const char *out_ptrs[], int max_items);
+
 #endif

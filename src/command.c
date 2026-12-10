@@ -215,6 +215,53 @@ ssize_t handle_command(const char *input, size_t len, char *out, size_t out_size
 
         return (ssize_t) written;
 	}
+
+	// LRANGE command
+	if(strcasecmp(cmd, "LRANGE") == 0 && argc >= 4){
+        if(!p || *p != '$') return -1;
+        p = next_line(p, end);
+        if (!p) return -1;
+
+        char key[MAX_KEY_LEN];
+        if(read_token(&p, end, key, sizeof(key)) != 0) return -1;
+
+        if(!p || *p != '$') return -1;
+        p = next_line(p, end);
+        if (!p) return -1;
+
+        // Start number
+        char start_buf[32];
+        if(read_token(&p, end, start_buf, sizeof(start_buf)) != 0) return -1;
+        int start = atoi(start_buf);
+
+        if(!p || *p != '$') return -1;
+        p = next_line(p, end);
+        if (!p) return -1;
+
+        // End number 
+        char end_buf[32];
+        if(read_token(&p, end, end_buf, sizeof(end_buf)) != 0) return -1;
+        int end = atoi(end_buf);
+
+        // The output pointers list
+        const char *out_ptrs[MAX_LIST_ITEM];
+        int count = lrange_values(key, start, end, out_ptrs, MAX_LIST_ITEM);
+        if (count < 0) return -1;
+
+        // We use pos to track the location in the output buffer
+        int pos = 0;
+        int n = snprintf(out + pos, out_size - pos, "*%d\r\n", count); // where 'n' is written chars
+        if(n < 0 || (size_t)n >= out_size - pos) return -1;
+        pos += (size_t) n;
+
+        for(int i = 0; i < count; i++){
+            size_t item_len = strlen(out_ptrs[i]);
+            int n = snprintf(out + pos, out_size - pos, "*%zu\r\n%s", item_len, out_ptrs[i]); // where 'n' is written chars
+            if(n < 0 || (size_t)n >= out_size - pos) return -1;
+            pos += (size_t) n;
+        }
+        return (ssize_t) pos;
+	}
 	
 	return -1;
 }

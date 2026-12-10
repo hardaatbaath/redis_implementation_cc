@@ -122,3 +122,42 @@ int rpush_values(const char *key, const char **values, int num_values){
     
     return entry->size;
 }
+
+int lrange_values(const char *key, int start, int end, const char *out_ptrs[], int max_items){
+    if(!key || !out_ptrs || max_items <= 0) return -1;
+
+    // Iterate thrugh all the values
+    int target = -1;
+    for(int i = 0; i < MAX_LISTS; i++){
+        if(lists[i].used && (strcmp(lists[i].key, key) == 0)){
+            target = i;
+            break;
+        }
+    }
+    if(target == -1) return 0;
+
+    // Size of the list
+    int list_length = lists[target].size;
+    if(list_length <= 0) return 0;
+
+    // Resolve negative indices from the end of the list (-1 = last element)
+    if (start < 0) start += list_length;
+    if (end < 0) end += list_length;
+
+    // Clamp the ranges to 0
+    if (start < 0) start = 0;
+    if (end < 0) return 0;
+
+    // Clamp end to the last valid index (inclusive)
+    if (end >= list_length) end = list_length - 1;
+
+    // Empty range cases
+    if (start >= list_length || start > end) return 0;
+
+    int pos = 0;
+    for(int i = start; i <= end; i++){
+        out_ptrs[pos] = lists[target].items[i];
+        pos++;
+    }
+    return pos;
+}
