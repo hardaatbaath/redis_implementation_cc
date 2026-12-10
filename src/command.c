@@ -168,10 +168,6 @@ ssize_t handle_command(const char *input, size_t len, char *out, size_t out_size
         if (elem_count <= 0 || elem_count > MAX_LIST_ITEM) return -1;
 
         for(int i = 0; i < elem_count; i++){
-            if(!p || *p != '$') return -1;
-            p = next_line(p, end);
-            if (!p) return -1;
-            
             if(read_token(&p, end, values[i], sizeof(values[i])) != 0) return -1;
             ptrs[i] = values[i];
         }
