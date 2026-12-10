@@ -202,7 +202,7 @@ ssize_t handle_command(const char *input, size_t len, char *out, size_t out_size
         if (count < 0) return -1;
 
         // We use pos to track the location in the output buffer
-        int pos = 0;
+        size_t pos = 0;
         int n = snprintf(out + pos, out_size - pos, "*%d\r\n", count); // where 'n' is written chars
         if(n < 0 || (size_t)n >= out_size - pos) return -1;
         pos += (size_t) n;
